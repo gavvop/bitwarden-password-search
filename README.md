@@ -1,58 +1,58 @@
 # bitwarden-password-search
 
-Script PowerShell che trova nel tuo vault Bitwarden **tutti gli account che usano una determinata password**, per esempio una password finita in un data breach che devi cambiare ovunque.
+A PowerShell script that finds **every account in your Bitwarden vault that uses a given password**, for example a password exposed in a data breach that you need to change everywhere.
 
-La ricerca del vault di Bitwarden non guarda dentro le password, e il report "Password riutilizzate" richiede Premium. Questo script usa la Bitwarden CLI ufficiale e fa il confronto in locale.
+Bitwarden's vault search does not look inside passwords, and the "Reused passwords" report requires Premium. This script uses the official Bitwarden CLI and does the comparison locally.
 
-## Requisiti
+## Requirements
 
-- Windows con PowerShell 5.1 o PowerShell 7
-- [Bitwarden CLI](https://bitwarden.com/download/) (`bw`), nel PATH oppure con `bw.exe` nella cartella da cui lanci lo script
+- Windows with PowerShell 5.1 or PowerShell 7
+- [Bitwarden CLI](https://bitwarden.com/download/) (`bw`), either in your PATH or with `bw.exe` in the folder you run the script from
 
   ```powershell
   winget install Bitwarden.CLI
   ```
 
-## Uso
+## Usage
 
 ```powershell
 .\Search-BitwardenPassword.ps1
 ```
 
-1. Se non hai mai fatto il login con la CLI, lo script lancia `bw login`.
-2. Ti chiede la master password. Hai 3 tentativi, poi lo script si interrompe.
-3. Ti chiede la password da cercare.
-4. Stampa gli elementi trovati e il totale:
+1. If you have never logged in with the CLI, the script runs `bw login`.
+2. It asks for your master password. You get 3 attempts, then the script stops.
+3. It asks for the password to search for.
+4. It prints the matching items and a total:
 
 ```
-eBay | mario@example.com | https://www.ebay.it
-Amazon | mario@example.com | https://www.amazon.it
+eBay | john@example.com | https://www.ebay.com
+Amazon | john@example.com | https://www.amazon.com
 
-Totale record trovati: 2 su 412 elementi nel vault
+Total matches: 2 out of 412 items in the vault
 ```
 
-Se Windows blocca l'esecuzione degli script:
+If Windows blocks script execution:
 
 ```powershell
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ```
 
-### Server europeo
+### EU server
 
-Se il tuo account è su `vault.bitwarden.eu`, prima del primo login esegui:
+If your account is hosted on `vault.bitwarden.eu`, run this before your first login:
 
 ```powershell
 bw config server https://vault.bitwarden.eu
 ```
 
-## Sicurezza
+## Security
 
-- La master password e la password da cercare vengono lette in modo nascosto (`Read-Host -AsSecureString`) e non finiscono nella cronologia della shell.
-- La master password viene passata a `bw` tramite una variabile d'ambiente temporanea (`--passwordenv`), cancellata subito dopo ogni tentativo.
-- Nessun export del vault su disco: i dati restano in memoria e lo script blocca il vault (`bw lock`) al termine.
-- Il confronto è case-sensitive (`-ceq`).
+- The master password and the password to search for are read as hidden input (`Read-Host -AsSecureString`) and never end up in the shell history.
+- The master password is passed to `bw` through a temporary environment variable (`--passwordenv`), which is removed right after each attempt.
+- The vault is never exported to disk: data stays in memory, and the script locks the vault (`bw lock`) when it finishes.
+- The comparison is case-sensitive (`-ceq`).
 
-## Note
+## Notes
 
-- Viene mostrato solo il primo URL di ogni elemento.
-- Elementi con URL `android://…@com.esempio.app/` sono login salvati dalle app Android: la parte finale identifica l'app.
+- Only the first URL of each item is shown.
+- Items with URLs like `android://…@com.example.app/` are logins saved by Android apps: the last part identifies the app.

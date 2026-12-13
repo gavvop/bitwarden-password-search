@@ -1,63 +1,63 @@
 <#
 .SYNOPSIS
-  Cerca nel vault Bitwarden tutti gli account che usano una determinata password.
+  Finds every item in your Bitwarden vault that uses a given password.
 
 .DESCRIPTION
-  Usa la Bitwarden CLI (bw) per sbloccare il vault, scarica gli elementi e
-  confronta la password di ogni login con quella indicata (confronto
-  case-sensitive). Stampa nome, username e primo URL di ogni elemento trovato
-  e un totale finale. Le password vengono lette in modo nascosto e non
-  finiscono nella cronologia della shell.
+  Uses the Bitwarden CLI (bw) to unlock the vault, fetches all items and
+  compares each login's password with the one you enter (case-sensitive
+  comparison). Prints the name, username and first URL of every match,
+  followed by a total. Passwords are read as hidden input and never end up
+  in the shell history.
 #>
 
-function Leggi-Segreto($prompt) {
+function Read-Secret($prompt) {
   $s = Read-Host $prompt -AsSecureString
   [Runtime.InteropServices.Marshal]::PtrToStringAuto(
     [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))
 }
 
-# Cerca bw: prima nel PATH, poi nella cartella attuale
+# Locate bw: first in PATH, then in the current folder
 $bwCmd = Get-Command bw -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($bwCmd) {
   $bw = $bwCmd.Source
 } elseif (Test-Path (Join-Path (Get-Location) "bw.exe")) {
   $bw = Join-Path (Get-Location) "bw.exe"
 } else {
-  Write-Host "Bitwarden CLI (bw) non trovata ne' nel PATH ne' nella cartella attuale." -ForegroundColor Red
-  Write-Host "Scaricala da https://bitwarden.com/download/ (sezione Command Line Interface)"
-  Write-Host "oppure installala con: winget install Bitwarden.CLI"
+  Write-Host "Bitwarden CLI (bw) not found in PATH or in the current folder." -ForegroundColor Red
+  Write-Host "Download it from https://bitwarden.com/download/ (Command Line Interface section)"
+  Write-Host "or install it with: winget install Bitwarden.CLI"
   exit 1
 }
 
-# Login solo se non l'hai ancora fatto
+# Log in only if not already logged in
 $status = (& $bw status | ConvertFrom-Json).status
 if ($status -eq "unauthenticated") {
   & $bw login
   if ($LASTEXITCODE -ne 0) {
-    Write-Host "Login non riuscito. Script interrotto." -ForegroundColor Red
+    Write-Host "Login failed. Aborting." -ForegroundColor Red
     exit 1
   }
 }
 
-# Sblocca il vault (max 3 tentativi)
-$maxTentativi = 3
+# Unlock the vault (max 3 attempts)
+$maxAttempts = 3
 $session = $null
-for ($i = 1; $i -le $maxTentativi; $i++) {
-  $env:BW_MASTER = Leggi-Segreto "Master password"
+for ($i = 1; $i -le $maxAttempts; $i++) {
+  $env:BW_MASTER = Read-Secret "Master password"
   $session = & $bw unlock --passwordenv BW_MASTER --raw 2>$null
   Remove-Item Env:BW_MASTER
   if ($LASTEXITCODE -eq 0 -and $session) { break }
   $session = $null
-  Write-Host "Master password errata ($i/$maxTentativi)." -ForegroundColor Yellow
+  Write-Host "Wrong master password ($i/$maxAttempts)." -ForegroundColor Yellow
 }
 if (-not $session) {
-  Write-Host "Sblocco del vault non riuscito. Script interrotto." -ForegroundColor Red
+  Write-Host "Could not unlock the vault. Aborting." -ForegroundColor Red
   exit 1
 }
 $env:BW_SESSION = $session
 
-# Password da cercare
-$pw = Leggi-Segreto "Password da cercare"
+# Password to search for
+$pw = Read-Secret "Password to search for"
 
 $items = & $bw list items | ConvertFrom-Json
 
@@ -69,9 +69,9 @@ $found | ForEach-Object {
 }
 
 Write-Host ""
-Write-Host "Totale record trovati: $($found.Count) su $($items.Count) elementi nel vault"
+Write-Host "Total matches: $($found.Count) out of $($items.Count) items in the vault"
 
-# Pulizia
+# Cleanup
 Remove-Variable pw, items, found, session
 & $bw lock
 Remove-Item Env:BW_SESSION
